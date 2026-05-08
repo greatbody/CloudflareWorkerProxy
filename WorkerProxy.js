@@ -67,7 +67,7 @@ async function handleRequest(request) {
         if (rawPath.startsWith(sep)) {
           path = rawPath.substring(sep.length)
         }
-        const inner = path
+        const inner = path.replace(/^(https?):\/(?!\/)/i, '$1://')
         if (inner.startsWith('http://') || inner.startsWith('https://')) {
           const base = new URL(inner)
           const targetStr = `${base.origin}${url.search}` // e.g. https://duckduckgo.com/?q=foo
@@ -97,6 +97,12 @@ async function handleRequest(request) {
         if (rawPath.startsWith(sep)) {
           path = rawPath.substring(sep.length)
         }
+        // Restore collapsed double slashes: many HTTP clients (curl, etc.) and
+        // URL parsers normalize "//" in paths to "/", turning the proxy URL
+        // ".../------https://target.com/" into ".../------https:/target.com/".
+        // Without this fix, the scheme check below fails and the proxy can't
+        // resolve the target URL.
+        path = path.replace(/^(https?):\/(?!\/)/i, '$1://')
         if (path.startsWith('http://') || path.startsWith('https://')) {
           targetURL = new URL(path)
         } else if (path) {
@@ -111,6 +117,7 @@ async function handleRequest(request) {
           if (ref.startsWith(`https://${url.host}/`)) {
             let refInner = ref.substring(`https://${url.host}/`.length)
             if (refInner.startsWith(config.separator)) refInner = refInner.substring(config.separator.length)
+            refInner = refInner.replace(/^(https?):\/(?!\/)/i, '$1://')
             if (refInner.startsWith('http://') || refInner.startsWith('https://')) {
               try {
                 const baseRefURL = new URL(refInner)
@@ -127,6 +134,7 @@ async function handleRequest(request) {
             if (ref.startsWith(`https://${url.host}/`)) {
               let refInner = ref.substring(`https://${url.host}/`.length)
               if (refInner.startsWith(config.separator)) refInner = refInner.substring(config.separator.length)
+              refInner = refInner.replace(/^(https?):\/(?!\/)/i, '$1://')
               if (refInner.startsWith('http://') || refInner.startsWith('https://')) {
                 try {
                   const baseOrigin = new URL(refInner).origin
